@@ -62,6 +62,9 @@ module fir_axi_lite_tb;
         .s_axi_rready(s_axi_rready)
     );
 
+    // ------------------------------------------------
+    // AXI WRITE TASK
+    // ------------------------------------------------
     task axi_write;
         input [11:0] address;
         input [31:0] data;
@@ -97,6 +100,9 @@ module fir_axi_lite_tb;
         end
     endtask
 
+    // ------------------------------------------------
+    // AXI READ TASK
+    // ------------------------------------------------
     task axi_read;
         input [11:0] address;
         output [31:0] data;
@@ -130,6 +136,9 @@ module fir_axi_lite_tb;
         end
     endtask
 
+    // ------------------------------------------------
+    // CHECK READ TASK
+    // ------------------------------------------------
     task check_read;
         input [11:0] address;
         input [31:0] expected;
@@ -148,9 +157,13 @@ module fir_axi_lite_tb;
         end
     endtask
 
+    // ------------------------------------------------
+    // MAIN TEST
+    // ------------------------------------------------
     initial begin
+
         $display("========================================");
-        $display(" FIR AXI4-Lite N=4 + BUSY TEST");
+        $display(" FIR AXI4-Lite COMPLETE TEST");
         $display("========================================");
 
         // Reset.
@@ -159,10 +172,25 @@ module fir_axi_lite_tb;
         aresetn = 1;
         repeat (3) @(posedge aclk);
 
-        // Hardware ID.
+        // --------------------------------------------
+        // TEST 1: HARDWARE ID
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 1: HARDWARE ID");
+
         check_read(12'h00C, 32'h46495201);
 
-        // Configure h[0] = 0.5; h[1] = 0.25; h[2] = -0.25.
+        // --------------------------------------------
+        // TEST 2: COEFFICIENT CONFIGURATION
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 2: COEFFICIENT CONFIGURATION");
+
+        // h[0] = 0.5
+        // h[1] = 0.25
+        // h[2] = -0.25
+        // h[3..15] = 0
+
         axi_write(12'h010, 32'h00004000);
         axi_write(12'h014, 32'h00002000);
         axi_write(12'h018, 32'hFFFFE000);
@@ -174,17 +202,22 @@ module fir_axi_lite_tb;
         check_read(12'h014, 32'h00002000);
         check_read(12'h018, 32'hFFFFE000);
 
-        // Configure N=4.
+        // --------------------------------------------
+        // TEST 3: N=4 FIR OPERATION
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 3: N=4 FIR OPERATION");
+
         axi_write(12'h008, 32'd4);
         check_read(12'h008, 32'd4);
 
-        // Four input samples: 10000, 0, 0, 0.
+        // Input samples: 10000, 0, 0, 0.
         axi_write(12'h400, 32'd10000);
         axi_write(12'h404, 32'd0);
         axi_write(12'h408, 32'd0);
         axi_write(12'h40C, 32'd0);
 
-        // Start.
+        // START.
         axi_write(12'h000, 32'h00000001);
 
         // Poll DONE.
@@ -230,20 +263,45 @@ module fir_axi_lite_tb;
             $display("ERROR: expected 11 cycles, got %0d", read_data);
             errors = errors + 1;
         end
+        else begin
+            $display("PASS: N=4 cycle count");
+        end
 
-        // SRESET checks.
+        // --------------------------------------------
+        // TEST 4: SOFTWARE RESET
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 4: SOFTWARE RESET");
+
         axi_write(12'h000, 32'h00000002);
+
         check_read(12'h004, 32'd0);
         check_read(12'h008, 32'd256);
         check_read(12'h050, 32'd0);
 
-        // ------------------------------------------------
-        // TEST: START while BUSY
-        // ------------------------------------------------
+        // --------------------------------------------
+        // TEST 5: INITIALIZE REMAINING INPUT BUFFER
+        // --------------------------------------------
         $display("----------------------------------------");
-        $display(" TEST: START WHILE BUSY");
+        $display(" TEST 5: INITIALIZE N=256 INPUT BUFFER");
 
-        // Default N=256 after SRESET.
+        // SRESET preserves buffers and coefficients.
+        // Set input samples 4..255 to zero.
+        // Samples 0..3 were already configured above.
+
+        for (i = 4; i < 256; i = i + 1)
+            axi_write(12'h400 + (i * 4), 32'd0);
+
+        $display("PASS: initialized all 256 input samples");
+
+        // --------------------------------------------
+        // TEST 6: WRITE PROTECTION WHILE BUSY
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 6: WRITE PROTECTION WHILE BUSY");
+
+        // N is currently 256 after SRESET.
+        // Start the original 256-sample operation.
         axi_write(12'h000, 32'h00000001);
 
         // Wait until BUSY is observed.
@@ -261,43 +319,122 @@ module fir_axi_lite_tb;
             errors = errors + 1;
         end
         else begin
+
             $display("PASS: engine entered BUSY");
+
+            // Attempt to modify COEF[0].
+            // Original value = 0x4000.
+            axi_write(12'h010, 32'h00002000);
+
+            // Attempt to change N_SAMPLES from 256 to 4.
+            axi_write(12'h008, 32'd4);
+
+            // Attempt to overwrite IN_BUF[0] from 10000 to 0.
+            axi_write(12'h400, 32'd0);
+
+            $display("Completed all three write attempts while BUSY");
+
+            // Attempt another START while BUSY.
+            axi_write(12'h000, 32'h00000001);
+
+            // Verify BUSY remains asserted and ERROR is set.
+            axi_read(12'h004, read_data);
+
+            if ((read_data[0] !== 1'b1) ||
+                (read_data[2] !== 1'b1)) begin
+
+                $display("ERROR: START while BUSY: STATUS=%08h",
+                         read_data);
+                errors = errors + 1;
+            end
+            else begin
+                $display("PASS: BUSY retained and ERROR asserted");
+            end
         end
 
-        // Attempt a second START while BUSY.
-        axi_write(12'h000, 32'h00000001);
-        axi_read(12'h004, read_data);
+        // --------------------------------------------
+        // TEST 7: ORIGINAL N=256 OPERATION COMPLETES
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 7: N=256 OPERATION COMPLETION");
 
-        if ((read_data[0] !== 1'b1) ||
+        timeout_count = 0;
+        read_data = 0;
+
+        while ((read_data[1] !== 1'b1) &&
+               (timeout_count < 1000)) begin
+
+            axi_read(12'h004, read_data);
+            timeout_count = timeout_count + 1;
+        end
+
+        if (read_data[1] !== 1'b1) begin
+            $display("ERROR: timeout waiting for N=256 DONE");
+            errors = errors + 1;
+        end
+        else begin
+            $display("PASS: original N=256 operation completed");
+        end
+
+        // Expected final status:
+        // BUSY=0, DONE=1, ERROR=1.
+        if ((read_data[0] !== 1'b0) ||
+            (read_data[1] !== 1'b1) ||
             (read_data[2] !== 1'b1)) begin
-            $display("ERROR: START while BUSY: STATUS=%08h",
+
+            $display("ERROR: unexpected final STATUS=%08h",
                      read_data);
             errors = errors + 1;
         end
         else begin
-            $display("PASS: BUSY retained and ERROR asserted");
+            $display("PASS: final BUSY/DONE/ERROR status");
         end
 
-        // SRESET must abort the active block.
+        // --------------------------------------------
+        // TEST 8: VERIFY WRITES WERE IGNORED
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 8: VERIFY BUSY WRITE PROTECTION");
+
+        // N_SAMPLES must remain 256.
+        check_read(12'h008, 32'd256);
+
+        // COEF[0] must remain 0x4000.
+        check_read(12'h010, 32'h00004000);
+
+        // IN_BUF[0] must remain 10000.
+        // Its effect is verified through output[0].
+        // With h[0]=0.5, expected output is 5000.
+        check_read(12'h800, 32'd5000);
+
+        // --------------------------------------------
+        // TEST 9: SOFTWARE RESET AFTER COMPLETION
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 9: FINAL SOFTWARE RESET");
+
         axi_write(12'h000, 32'h00000002);
 
         check_read(12'h004, 32'd0);
         check_read(12'h008, 32'd256);
         check_read(12'h050, 32'd0);
 
-        // Final report.
-        $display("----------------------------------------");
+        // --------------------------------------------
+        // FINAL REPORT
+        // --------------------------------------------
+        $display("========================================");
 
         if (errors == 0)
             $display("PASS: ALL AXI TESTS");
         else
             $display("FAIL: %0d error(s)", errors);
 
-        $display("----------------------------------------");
+        $display("========================================");
 
         $finish;
     end
 
+    // Global timeout.
     initial begin
         #200000;
         $display("FATAL: global testbench timeout");
