@@ -1,0 +1,6 @@
+zeros        blocks=    1 sha256[:16]=84881b829028fb69
+impulse      blocks=    1 sha256[:16]=8509ccf1666c07a9
+maxconst     blocks=    3 sha256[:16]=6afbee528c63456d
+altmax       blocks=    3 sha256[:16]=745e800f076d6ac8
+short_n      blocks=    7 sha256[:16]=787404ceb1f02e9f
+random_sim   blocks=  100 sha256[:16]=b78fad44b01d6979

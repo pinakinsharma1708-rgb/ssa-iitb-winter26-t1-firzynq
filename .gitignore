@@ -1,0 +1,13 @@
+build/
+*.pyc
+__pycache__/
+# Vivado and Vitis generated output must never be committed, only the Tcl rebuild script
+*.jou
+*.log.vivado
+vivado_project/
+*.xpr
+*.runs/
+*.cache/
+*.gen/
+*.bit
+*.xsa

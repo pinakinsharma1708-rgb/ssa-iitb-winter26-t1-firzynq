@@ -1,0 +1,15 @@
+check,description,result
+G1,"generate headers and tables from register_map.csv",PASS
+G2,"generate vector sets (deterministic seeds)",PASS
+R1,"register map cross-check (CSV vs C header vs Verilog header vs table)",PASS
+V1,"vector sanity (saturation both ways, 32-bit wrap detectable, impulse order)",PASS
+B1,"build C reference checker",PASS
+B2,"build host driver test",PASS
+C-zeros,"C reference equals Python golden: zeros",PASS
+C-impulse,"C reference equals Python golden: impulse",PASS
+C-maxconst,"C reference equals Python golden: maxconst",PASS
+C-altmax,"C reference equals Python golden: altmax",PASS
+C-short_n,"C reference equals Python golden: short_n",PASS
+C-random_sim,"C reference equals Python golden: random_sim",PASS
+D1,"unmodified driver vs IP behavioural model, all sets and register corner cases",PASS
+P1,"engine pipeline model equals golden, predicted CYCLES = N + 7",PASS

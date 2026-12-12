@@ -1,0 +1,70 @@
+T-1 Week 1 check, 2026-12-12T05:24:17Z
+Python 3.13.18
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+== generate headers and tables from register_map.csv
+generated sw/driver/fir_regs.h, rtl/fir_regs.vh, docs/register_map_table.md
+== generate vector sets (deterministic seeds)
+zeros        blocks=    1 sha256[:16]=84881b829028fb69
+impulse      blocks=    1 sha256[:16]=8509ccf1666c07a9
+maxconst     blocks=    3 sha256[:16]=6afbee528c63456d
+altmax       blocks=    3 sha256[:16]=745e800f076d6ac8
+short_n      blocks=    7 sha256[:16]=787404ceb1f02e9f
+random_sim   blocks=  100 sha256[:16]=b78fad44b01d6979
+== register map cross-check (CSV vs C header vs Verilog header vs table)
+register map cross-check: PASS (8 register groups)
+== vector sanity (saturation both ways, 32-bit wrap detectable, impulse order)
+PASS maxconst: outputs reach both saturation limits
+PASS maxconst: a 32-bit wrapping accumulator would be detected
+PASS altmax: outputs reach both saturation limits
+PASS altmax: a 32-bit wrapping accumulator would be detected
+PASS impulse: output reproduces coefficients in order
+PASS random_sim: both signs present
+info random_sim: 5747 of 25600 outputs saturated
+== build C reference checker
+== build host driver test
+== C reference equals Python golden: zeros
+C reference vs Python golden, set zeros        blocks=1 mismatching_blocks=0 PASS
+== C reference equals Python golden: impulse
+C reference vs Python golden, set impulse      blocks=1 mismatching_blocks=0 PASS
+== C reference equals Python golden: maxconst
+C reference vs Python golden, set maxconst     blocks=3 mismatching_blocks=0 PASS
+== C reference equals Python golden: altmax
+C reference vs Python golden, set altmax       blocks=3 mismatching_blocks=0 PASS
+== C reference equals Python golden: short_n
+C reference vs Python golden, set short_n      blocks=7 mismatching_blocks=0 PASS
+== C reference equals Python golden: random_sim
+C reference vs Python golden, set random_sim   blocks=100 mismatching_blocks=0 PASS
+== unmodified driver vs IP behavioural model, all sets and register corner cases
+driver+IP model, set zeros        blocks=1 bad=0 PASS
+driver+IP model, set impulse      blocks=1 bad=0 PASS
+driver+IP model, set maxconst     blocks=3 bad=0 PASS
+driver+IP model, set altmax       blocks=3 bad=0 PASS
+driver+IP model, set short_n      blocks=7 bad=0 PASS
+driver+IP model, set random_sim   blocks=100 bad=0 PASS
+register-map corner cases PASS
+== engine pipeline model equals golden, predicted CYCLES = N + 7
+pipeline model vs golden, set zeros       mismatching_blocks=0 PASS
+pipeline model vs golden, set impulse     mismatching_blocks=0 PASS
+pipeline model vs golden, set maxconst    mismatching_blocks=0 PASS
+pipeline model vs golden, set altmax      mismatching_blocks=0 PASS
+pipeline model vs golden, set short_n     mismatching_blocks=0 PASS
+pipeline model vs golden, set random_sim  mismatching_blocks=0 PASS
+max |partial sum| seen = 17179869184 (worst case is exactly 2^34); 32-bit signed max = 2^31; chosen accumulator = 36 bits
+predicted CYCLES for N=256: 263 -> 263 / 100 MHz = 2.63 us
+predicted CYCLES = N + 7 for every N tested (1, 2, 15, 16, 17, 255, 256)
+check,description,result
+G1,"generate headers and tables from register_map.csv",PASS
+G2,"generate vector sets (deterministic seeds)",PASS
+R1,"register map cross-check (CSV vs C header vs Verilog header vs table)",PASS
+V1,"vector sanity (saturation both ways, 32-bit wrap detectable, impulse order)",PASS
+B1,"build C reference checker",PASS
+B2,"build host driver test",PASS
+C-zeros,"C reference equals Python golden: zeros",PASS
+C-impulse,"C reference equals Python golden: impulse",PASS
+C-maxconst,"C reference equals Python golden: maxconst",PASS
+C-altmax,"C reference equals Python golden: altmax",PASS
+C-short_n,"C reference equals Python golden: short_n",PASS
+C-random_sim,"C reference equals Python golden: random_sim",PASS
+D1,"unmodified driver vs IP behavioural model, all sets and register corner cases",PASS
+P1,"engine pipeline model equals golden, predicted CYCLES = N + 7",PASS
+ALL WEEK 1 CHECKS PASS
