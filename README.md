@@ -7,7 +7,7 @@
 ## Authors
 
 - Pinakin Sharma, B.Tech Electrical Engineering, IIT Bombay
-- <TEAMMATE NAME>, <department>, IIT Bombay
+- Kartikay Raina, B.Tech Electrical Engineering, IIT Bombay
 
 Role split (Member A hardware, Member B software) is recorded in the signed register map.
 
@@ -23,7 +23,7 @@ I am building a 16-tap fixed-point FIR filter (Q1.15 coefficients, 16-bit sample
 | GCC | gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 | C reference and host tests |
 | GNU Make, bash | any recent | one-command check |
 | matplotlib, reportlab (optional) | any recent | only to redraw figures and the signable PDF |
-| AMD Vivado and Vitis | to be filled from the Day-0 log | RTL, block design, bitstream, board app (Weeks 2 to 4) |
+| AMD Vivado and Vitis | 2025.2 (both) | RTL, block design, bitstream, board app (Weeks 2 to 4) |
 | Board | to be filled from the Day-0 log | Zynq-7000 board |
 
 ## Reproduce the results (one command)
