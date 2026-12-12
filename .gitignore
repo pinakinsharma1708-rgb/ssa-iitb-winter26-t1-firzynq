@@ -11,3 +11,8 @@ vivado_project/
 *.gen/
 *.bit
 *.xsa
+# Vivado simulator generated files
+xsim.dir/
+*.log
+*.jou
+*.pb
