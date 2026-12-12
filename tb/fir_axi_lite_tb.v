@@ -150,7 +150,7 @@ module fir_axi_lite_tb;
 
     initial begin
         $display("========================================");
-        $display(" FIR AXI4-Lite N=4 TEST");
+        $display(" FIR AXI4-Lite N=4 + BUSY TEST");
         $display("========================================");
 
         // Reset.
@@ -174,7 +174,7 @@ module fir_axi_lite_tb;
         check_read(12'h014, 32'h00002000);
         check_read(12'h018, 32'hFFFFE000);
 
-        // Configure one output sample.
+        // Configure N=4.
         axi_write(12'h008, 32'd4);
         check_read(12'h008, 32'd4);
 
@@ -222,9 +222,10 @@ module fir_axi_lite_tb;
         check_read(12'h808, 32'hFFFFF63C);
         check_read(12'h80C, 32'd0);
 
-        // Report measured cycle count.
+        // Check measured cycle count.
         axi_read(12'h050, read_data);
         $display("Measured CYCLES for N=4: %0d", read_data);
+
         if (read_data !== 32'd11) begin
             $display("ERROR: expected 11 cycles, got %0d", read_data);
             errors = errors + 1;
@@ -236,11 +237,62 @@ module fir_axi_lite_tb;
         check_read(12'h008, 32'd256);
         check_read(12'h050, 32'd0);
 
+        // ------------------------------------------------
+        // TEST: START while BUSY
+        // ------------------------------------------------
         $display("----------------------------------------");
+        $display(" TEST: START WHILE BUSY");
+
+        // Default N=256 after SRESET.
+        axi_write(12'h000, 32'h00000001);
+
+        // Wait until BUSY is observed.
+        timeout_count = 0;
+        read_data = 0;
+
+        while ((read_data[0] !== 1'b1) &&
+               (timeout_count < 20)) begin
+            axi_read(12'h004, read_data);
+            timeout_count = timeout_count + 1;
+        end
+
+        if (read_data[0] !== 1'b1) begin
+            $display("ERROR: engine did not enter BUSY");
+            errors = errors + 1;
+        end
+        else begin
+            $display("PASS: engine entered BUSY");
+        end
+
+        // Attempt a second START while BUSY.
+        axi_write(12'h000, 32'h00000001);
+        axi_read(12'h004, read_data);
+
+        if ((read_data[0] !== 1'b1) ||
+            (read_data[2] !== 1'b1)) begin
+            $display("ERROR: START while BUSY: STATUS=%08h",
+                     read_data);
+            errors = errors + 1;
+        end
+        else begin
+            $display("PASS: BUSY retained and ERROR asserted");
+        end
+
+        // SRESET must abort the active block.
+        axi_write(12'h000, 32'h00000002);
+
+        check_read(12'h004, 32'd0);
+        check_read(12'h008, 32'd256);
+        check_read(12'h050, 32'd0);
+
+        // Final report.
+        $display("----------------------------------------");
+
         if (errors == 0)
-            $display("PASS: ALL AXI N=4 TESTS");
+            $display("PASS: ALL AXI TESTS");
         else
             $display("FAIL: %0d error(s)", errors);
+
         $display("----------------------------------------");
 
         $finish;
@@ -253,4 +305,3 @@ module fir_axi_lite_tb;
     end
 
 endmodule
-
