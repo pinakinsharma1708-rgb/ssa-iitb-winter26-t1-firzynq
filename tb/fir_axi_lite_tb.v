@@ -63,7 +63,7 @@ module fir_axi_lite_tb;
     );
 
     // ------------------------------------------------
-    // AXI WRITE TASK
+    // AXI WRITE TASK: ALL BYTE LANES
     // ------------------------------------------------
     task axi_write;
         input [11:0] address;
@@ -97,6 +97,46 @@ module fir_axi_lite_tb;
             @(posedge aclk);
             @(negedge aclk);
             s_axi_bready = 0;
+        end
+    endtask
+
+    // ------------------------------------------------
+    // AXI WRITE TASK: SELECTED BYTE LANES
+    // ------------------------------------------------
+    task axi_write_strb;
+        input [11:0] address;
+        input [31:0] data;
+        input [3:0] strb;
+        begin
+            @(negedge aclk);
+            s_axi_awaddr = address;
+            s_axi_wdata = data;
+            s_axi_wstrb = strb;
+            s_axi_awvalid = 1;
+            s_axi_wvalid = 1;
+
+            while (!(s_axi_awready && s_axi_wready))
+                @(negedge aclk);
+
+            @(posedge aclk);
+            @(negedge aclk);
+            s_axi_awvalid = 0;
+            s_axi_wvalid = 0;
+            s_axi_bready = 1;
+
+            while (!s_axi_bvalid)
+                @(negedge aclk);
+
+            if (s_axi_bresp !== 2'b00) begin
+                $display("ERROR: BRESP=%b for partial write %03h",
+                         s_axi_bresp, address);
+                errors = errors + 1;
+            end
+
+            @(posedge aclk);
+            @(negedge aclk);
+            s_axi_bready = 0;
+            s_axi_wstrb = 4'b1111;
         end
     endtask
 
@@ -158,7 +198,7 @@ module fir_axi_lite_tb;
     endtask
 
     // ------------------------------------------------
-    // MAIN TEST
+    // MAIN TEST SEQUENCE
     // ------------------------------------------------
     initial begin
 
@@ -166,11 +206,10 @@ module fir_axi_lite_tb;
         $display(" FIR AXI4-Lite COMPLETE TEST");
         $display("========================================");
 
-        // Reset.
-        repeat (5) @(posedge aclk);
-        @(negedge aclk);
+        // Reset
+        repeat (5) @(negedge aclk);
         aresetn = 1;
-        repeat (3) @(posedge aclk);
+        repeat (3) @(negedge aclk);
 
         // --------------------------------------------
         // TEST 1: HARDWARE ID
@@ -186,46 +225,90 @@ module fir_axi_lite_tb;
         $display("----------------------------------------");
         $display(" TEST 2: COEFFICIENT CONFIGURATION");
 
-        // h[0] = 0.5
-        // h[1] = 0.25
-        // h[2] = -0.25
-        // h[3..15] = 0
-
         axi_write(12'h010, 32'h00004000);
         axi_write(12'h014, 32'h00002000);
         axi_write(12'h018, 32'hFFFFE000);
-
-        for (i = 3; i < 16; i = i + 1)
-            axi_write(12'h010 + (i * 4), 32'h00000000);
 
         check_read(12'h010, 32'h00004000);
         check_read(12'h014, 32'h00002000);
         check_read(12'h018, 32'hFFFFE000);
 
         // --------------------------------------------
-        // TEST 3: N=4 FIR OPERATION
+        // TEST 3: INVALID N_SAMPLES VALUES
         // --------------------------------------------
         $display("----------------------------------------");
-        $display(" TEST 3: N=4 FIR OPERATION");
+        $display(" TEST 3: INVALID N_SAMPLES");
 
         axi_write(12'h008, 32'd4);
         check_read(12'h008, 32'd4);
 
+        // Zero must be rejected.
+        axi_write(12'h008, 32'd0);
+        check_read(12'h008, 32'd4);
+
+        // 257 must be rejected.
+        axi_write(12'h008, 32'd257);
+        check_read(12'h008, 32'd4);
+
+        $display("PASS: invalid sample counts rejected");
+
+        // --------------------------------------------
+        // TEST 4: PARTIAL BYTE STROBES
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 4: PARTIAL BYTE STROBES");
+
+        // Change only the low coefficient byte:
+        // 0x4000 -> 0x4034.
+        axi_write_strb(12'h010, 32'h00000034, 4'b0001);
+        check_read(12'h010, 32'h00004034);
+
+        // Change only the high coefficient byte:
+        // 0x4034 -> 0x1234.
+        axi_write_strb(12'h010, 32'h00001200, 4'b0010);
+        check_read(12'h010, 32'h00001234);
+
+        // Upper byte strobes must not alter the 16-bit coefficient.
+        axi_write_strb(12'h010, 32'hA5A50000, 4'b1100);
+        check_read(12'h010, 32'h00001234);
+
+        // Restore original coefficient.
+        axi_write(12'h010, 32'h00004000);
+        check_read(12'h010, 32'h00004000);
+
+        // Change only low byte of N_SAMPLES: 4 -> 5.
+        axi_write_strb(12'h008, 32'd5, 4'b0001);
+        check_read(12'h008, 32'd5);
+
+        // Restore N_SAMPLES = 4 using low byte only.
+        axi_write_strb(12'h008, 32'd4, 4'b0001);
+        check_read(12'h008, 32'd4);
+
+        // --------------------------------------------
+        // TEST 5: N=4 FIR OPERATION
+        // --------------------------------------------
+        $display("----------------------------------------");
+        $display(" TEST 5: N=4 FIR OPERATION");
+
+        // h0=0.5, h1=0.25, h2=-0.25.
         // Input samples: 10000, 0, 0, 0.
         axi_write(12'h400, 32'd10000);
         axi_write(12'h404, 32'd0);
         axi_write(12'h408, 32'd0);
         axi_write(12'h40C, 32'd0);
 
-        // START.
+        axi_write(12'h008, 32'd4);
+        check_read(12'h008, 32'd4);
+
+        // Start processing.
         axi_write(12'h000, 32'h00000001);
 
-        // Poll DONE.
+        // Wait for DONE.
         timeout_count = 0;
         read_data = 0;
 
         while ((read_data[1] !== 1'b1) &&
-               (timeout_count < 1000)) begin
+               (timeout_count < 100)) begin
             axi_read(12'h004, read_data);
             timeout_count = timeout_count + 1;
         end
@@ -268,10 +351,10 @@ module fir_axi_lite_tb;
         end
 
         // --------------------------------------------
-        // TEST 4: SOFTWARE RESET
+        // TEST 6: SOFTWARE RESET
         // --------------------------------------------
         $display("----------------------------------------");
-        $display(" TEST 4: SOFTWARE RESET");
+        $display(" TEST 6: SOFTWARE RESET");
 
         axi_write(12'h000, 32'h00000002);
 
@@ -280,28 +363,25 @@ module fir_axi_lite_tb;
         check_read(12'h050, 32'd0);
 
         // --------------------------------------------
-        // TEST 5: INITIALIZE REMAINING INPUT BUFFER
+        // TEST 7: INITIALIZE N=256 INPUT BUFFER
         // --------------------------------------------
         $display("----------------------------------------");
-        $display(" TEST 5: INITIALIZE N=256 INPUT BUFFER");
+        $display(" TEST 7: INITIALIZE N=256 INPUT BUFFER");
 
-        // SRESET preserves buffers and coefficients.
-        // Set input samples 4..255 to zero.
-        // Samples 0..3 were already configured above.
-
-        for (i = 4; i < 256; i = i + 1)
+        // Sample zero remains 10000.
+        // Initialize samples 1..255 to zero.
+        for (i = 1; i < 256; i = i + 1)
             axi_write(12'h400 + (i * 4), 32'd0);
 
         $display("PASS: initialized all 256 input samples");
 
         // --------------------------------------------
-        // TEST 6: WRITE PROTECTION WHILE BUSY
+        // TEST 8: WRITE PROTECTION WHILE BUSY
         // --------------------------------------------
         $display("----------------------------------------");
-        $display(" TEST 6: WRITE PROTECTION WHILE BUSY");
+        $display(" TEST 8: WRITE PROTECTION WHILE BUSY");
 
-        // N is currently 256 after SRESET.
-        // Start the original 256-sample operation.
+        // Start default N=256 operation.
         axi_write(12'h000, 32'h00000001);
 
         // Wait until BUSY is observed.
@@ -319,70 +399,63 @@ module fir_axi_lite_tb;
             errors = errors + 1;
         end
         else begin
-
             $display("PASS: engine entered BUSY");
+        end
 
-            // Attempt to modify COEF[0].
-            // Original value = 0x4000.
-            axi_write(12'h010, 32'h00002000);
+        // Attempt coefficient write while BUSY.
+        axi_write(12'h010, 32'h00002000);
 
-            // Attempt to change N_SAMPLES from 256 to 4.
-            axi_write(12'h008, 32'd4);
+        // Attempt N_SAMPLES write while BUSY.
+        axi_write(12'h008, 32'd4);
 
-            // Attempt to overwrite IN_BUF[0] from 10000 to 0.
-            axi_write(12'h400, 32'd0);
+        // Attempt input-buffer write while BUSY.
+        axi_write(12'h400, 32'd0);
 
-            $display("Completed all three write attempts while BUSY");
+        $display("Completed all three write attempts while BUSY");
 
-            // Attempt another START while BUSY.
-            axi_write(12'h000, 32'h00000001);
+        // Attempt a second START while BUSY.
+        axi_write(12'h000, 32'h00000001);
 
-            // Verify BUSY remains asserted and ERROR is set.
-            axi_read(12'h004, read_data);
+        axi_read(12'h004, read_data);
 
-            if ((read_data[0] !== 1'b1) ||
-                (read_data[2] !== 1'b1)) begin
-
-                $display("ERROR: START while BUSY: STATUS=%08h",
-                         read_data);
-                errors = errors + 1;
-            end
-            else begin
-                $display("PASS: BUSY retained and ERROR asserted");
-            end
+        if ((read_data[0] !== 1'b1) ||
+            (read_data[2] !== 1'b1)) begin
+            $display("ERROR: START while BUSY: STATUS=%08h",
+                     read_data);
+            errors = errors + 1;
+        end
+        else begin
+            $display("PASS: BUSY retained and ERROR asserted");
         end
 
         // --------------------------------------------
-        // TEST 7: ORIGINAL N=256 OPERATION COMPLETES
+        // TEST 9: N=256 OPERATION COMPLETION
         // --------------------------------------------
         $display("----------------------------------------");
-        $display(" TEST 7: N=256 OPERATION COMPLETION");
+        $display(" TEST 9: N=256 OPERATION COMPLETION");
 
         timeout_count = 0;
         read_data = 0;
 
         while ((read_data[1] !== 1'b1) &&
-               (timeout_count < 1000)) begin
-
+               (timeout_count < 400)) begin
             axi_read(12'h004, read_data);
             timeout_count = timeout_count + 1;
         end
 
         if (read_data[1] !== 1'b1) begin
-            $display("ERROR: timeout waiting for N=256 DONE");
+            $display("ERROR: timeout waiting for N=256 DONE; STATUS=%08h",
+                     read_data);
             errors = errors + 1;
         end
         else begin
             $display("PASS: original N=256 operation completed");
         end
 
-        // Expected final status:
-        // BUSY=0, DONE=1, ERROR=1.
         if ((read_data[0] !== 1'b0) ||
             (read_data[1] !== 1'b1) ||
             (read_data[2] !== 1'b1)) begin
-
-            $display("ERROR: unexpected final STATUS=%08h",
+            $display("ERROR: final BUSY/DONE/ERROR status = %08h",
                      read_data);
             errors = errors + 1;
         end
@@ -391,27 +464,26 @@ module fir_axi_lite_tb;
         end
 
         // --------------------------------------------
-        // TEST 8: VERIFY WRITES WERE IGNORED
+        // TEST 10: VERIFY BUSY WRITE PROTECTION
         // --------------------------------------------
         $display("----------------------------------------");
-        $display(" TEST 8: VERIFY BUSY WRITE PROTECTION");
+        $display(" TEST 10: VERIFY BUSY WRITE PROTECTION");
 
-        // N_SAMPLES must remain 256.
+        // N_SAMPLES write must have been ignored.
         check_read(12'h008, 32'd256);
 
-        // COEF[0] must remain 0x4000.
+        // Coefficient write must have been ignored.
         check_read(12'h010, 32'h00004000);
 
-        // IN_BUF[0] must remain 10000.
-        // Its effect is verified through output[0].
-        // With h[0]=0.5, expected output is 5000.
+        // Input-buffer write must have been ignored.
+        // Original input[0]=10000, h0=0.5, output[0]=5000.
         check_read(12'h800, 32'd5000);
 
         // --------------------------------------------
-        // TEST 9: SOFTWARE RESET AFTER COMPLETION
+        // TEST 11: FINAL SOFTWARE RESET
         // --------------------------------------------
         $display("----------------------------------------");
-        $display(" TEST 9: FINAL SOFTWARE RESET");
+        $display(" TEST 11: FINAL SOFTWARE RESET");
 
         axi_write(12'h000, 32'h00000002);
 
