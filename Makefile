@@ -1,17 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-# One command: `make check` regenerates headers, vectors and figures from scratch, builds the
-# host programs, runs every Week 1 check and writes results/week1_check.log and results/results_table.csv.
-CC      ?= gcc
-CFLAGS  ?= -O2 -Wall -Wextra
-SETS    := zeros impulse maxconst altmax short_n random_sim
+# `make check` is a shortcut for the Python runner, which works without make:
+#     python scripts/run_checks.py
+PYTHON ?= python3
 
-.PHONY: check clean vectors-board
-check: clean
-	@mkdir -p build results
-	@./scripts/run_checks.sh
+.PHONY: check vectors-board
+check:
+	$(PYTHON) scripts/run_checks.py
 
+# 1000-block set for the board test (Week 3), not committed
 vectors-board:
-	python3 scripts/gen_vectors.py --board
-
-clean:
-	rm -rf build
+	$(PYTHON) scripts/gen_vectors.py --board

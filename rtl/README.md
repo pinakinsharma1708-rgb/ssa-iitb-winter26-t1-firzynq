@@ -1,2 +1,2 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
-Week 2: `fir_engine.v` and `axi_lite_slave.v` (Member A) are built from `docs/fir_engine_sketch.md`. `fir_regs.vh` here is generated from `docs/register_map.csv`; do not edit it.
+RTL starts in Week 2 (FIR engine and AXI4-Lite slave, Member A). `fir_regs.vh` is the only file here for now. It is generated from `docs/register_map.csv` by `scripts/gen_regs.py`, so do not edit it by hand.

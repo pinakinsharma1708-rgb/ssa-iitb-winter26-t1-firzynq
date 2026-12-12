@@ -36,14 +36,16 @@ def main():
           "localparam FIR_STATUS_BUSY_BIT  = 0;", "localparam FIR_STATUS_DONE_BIT  = 1;",
           "localparam FIR_STATUS_ERROR_BIT = 2;", "localparam FIR_MAX_SAMPLES = 256;",
           "localparam FIR_NUM_TAPS = 16;", ""]
-    (ROOT / "sw/driver/fir_regs.h").write_text("\n".join(c))
-    (ROOT / "rtl/fir_regs.vh").write_text("\n".join(v))
+    for path, lines in ((ROOT / "sw/driver/fir_regs.h", c), (ROOT / "rtl/fir_regs.vh", v)):
+        with open(path, "w", newline="\n") as f:   # LF on every OS
+            f.write("\n".join(lines))
     t = ["| Offset | Name | Access | Reset | Meaning |", "|---|---|---|---|---|"]
     for x in r:
         off = x["offset"] if x["offset"] == x["end_offset"] else f"{x['offset']} to {x['end_offset']}"
         nm = x["name"] if int(x["count"]) == 1 else f"{x['name']}[0..{int(x['count'])-1}]"
         t.append(f"| {off} | {nm} | {x['access']} | {x['reset']} | {x['description']} |")
-    (ROOT / "docs/register_map_table.md").write_text("\n".join(t) + "\n")
+    with open(ROOT / "docs/register_map_table.md", "w", newline="\n") as f:
+        f.write("\n".join(t) + "\n")
     print("generated sw/driver/fir_regs.h, rtl/fir_regs.vh, docs/register_map_table.md")
 
 

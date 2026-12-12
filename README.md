@@ -1,83 +1,89 @@
 # T-1: Zynq FIR accelerator with a Vitis driver
 
-**Project ID:** T-1 (SSA IIT Bombay, Winter Semiconductor School 2026, with Silicon Setu)
-**Repository:** ssa-iitb-winter26-t1-zynqfir
-**Status:** Week 1 submission (specification and interface freeze). Release tag `v1.0-submission` will be placed at the end of Week 4.
+Project T-1 of the SSA IIT Bombay Winter Semiconductor School 2026 (with Silicon Setu). This branch is our **Week 1 submission**: the specification, the register map we are freezing, the golden model and test vectors, a sketch of the FIR engine, and our predictions written before the build. The RTL, driver and board work come in the later weeks and are not part of this branch.
 
-## Authors
+## Team
 
-- Pinakin Sharma, B.Tech Electrical Engineering, IIT Bombay
-- Kartikay Raina, B.Tech Electrical Engineering, IIT Bombay
+| | Name | Roll number | Role |
+|---|---|---|---|
+| Member A | Pinakin Sharma | 25B1218 | Hardware: FIR engine, AXI4-Lite slave |
+| Member B | Kartikay Raina | 25B1217 | Software: golden model, vectors, driver |
 
-Role split (Member A hardware, Member B software) is recorded in the signed register map.
+Both of us are B.Tech Electrical Engineering students at IIT Bombay.
 
-## Summary
+## What we are building
 
-I am building a 16-tap fixed-point FIR filter (Q1.15 coefficients, 16-bit samples, blocks of up to 256) as an AXI4-Lite IP in the programmable logic of a Zynq-7000, with a header-only C driver and a Vitis bare-metal application. The goal is to measure what the accelerator actually buys: compute-only speed-up and end-to-end speed-up including the register-interface data movement, both reported honestly. Week 1 delivers the frozen register map, the kernel definition, golden models in Python and C, five test vector sets plus one extra, a sketch of the FIR engine with a cycle-accurate model, a driver tested against a behavioural model of the IP, and written predictions made before any build.
+A 16-tap fixed-point FIR filter (Q1.15 coefficients, 16-bit samples, blocks of up to 256 samples) as an AXI4-Lite IP in the programmable logic of a Zynq-7000, with a C driver that we reuse unchanged in simulation and, later, on a board. The aim is to measure what the accelerator actually gains us: the compute-only speed-up and the end-to-end speed-up once the cost of moving data through registers is included.
 
-## Requirements and tool versions
+The kernel is defined in `docs/kernel_definition.md`. In short:
 
-| Tool | Version used | Needed for |
+```
+y[n] = saturate16( ( sum over k = 0..15 of h[k] * x[n-k]  +  0x4000 ) >> 15 )
+```
+
+## What is in Week 1
+
+- `docs/kernel_definition.md`: the kernel, fixed-point rules, and the open points we want to settle with the mentor.
+- `docs/register_map.csv`: the register map. This is the single source of truth. The table, the C header and the Verilog header are generated from it. `docs/register_map_signed.pdf` is the one-page freeze sheet for both of us to sign.
+- `docs/fir_engine_sketch.md`: the planned engine (16 multipliers, one sample per clock, latency 7) with two figures.
+- `docs/driver_api.md`: the driver interface we agreed, before any driver code exists.
+- `docs/expected_outcomes.md`: what we expect to measure, written before building anything.
+- `docs/day0_log.md` and `docs/no_board_plan.md`: what we could check on Day 0, and how we work without a board.
+- `vectors/`: six test vector sets, made by `scripts/gen_vectors.py` (the Python golden model is `scripts/golden.py`).
+- `scripts/model_pipeline.py`: a cycle-by-cycle Python model of the planned engine. It is not RTL. It gives us a predicted `CYCLES` value to compare with the RTL later.
+
+One thing we want the mentor to look at: the handout says the sum is held in 32 bits, but sixteen products of two 16-bit values can reach 2^34. We used an exact sum (36 bits in hardware) so the saturation tests mean something. The reasoning is in `docs/kernel_definition.md`, and we will flip it if the mentors expect a wrapping 32-bit sum.
+
+## No board
+
+We do not have a Zynq board during the project weeks. We follow the handout's fallback: AXI verification IP in simulation, cycle counts instead of wall-clock speed-up. `docs/no_board_plan.md` lists what changes, and what we will not claim.
+
+## Running the checks
+
+```
+python scripts/run_checks.py
+```
+
+(`make check` does the same.) It needs Python 3.10 or newer and nothing else. It regenerates the headers and vector sets from scratch, then runs the register map cross-check, the vector sanity checks, and the pipeline model against the golden model on every vector set. It rewrites `results/week1_check.log` and `results/results_table.csv`. The logs in `results/` were produced with Python 3.13 on Linux.
+
+The matplotlib and reportlab packages are only needed to redraw the figures and the freeze sheet.
+
+## Where we stand against the acceptance criteria
+
+| Criterion | Target | State at the end of Week 1 |
 |---|---|---|
-| Python | 3.13.18 | golden model, vectors, checks |
-| GCC | gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 | C reference and host tests |
-| GNU Make, bash | any recent | one-command check |
-| matplotlib, reportlab (optional) | any recent | only to redraw figures and the signable PDF |
-| AMD Vivado and Vitis | 2025.2 (both) | RTL, block design, bitstream, board app (Weeks 2 to 4) |
-| Board | to be filled from the Day-0 log | Zynq-7000 board |
+| Specification and interface freeze | Kernel definition and register map agreed in writing | Written. Register map frozen in `docs/register_map.csv`; freeze sheet ready for both signatures |
+| Simulation | All five vector sets pass, at least three corner cases | Vector sets and golden model done. Engine model matches on all six sets. RTL testbench is Week 2 |
+| Register map | RTL, driver and document agree | Document, C header and Verilog header agree (scripted check). RTL and driver are Week 2 |
+| Correctness on board | 1000 of 1000 blocks match | Needs a board. Fallback: 1000 blocks in simulation, Week 3 |
+| Timing | Setup and hold slack at or above 0 at 100 MHz | Week 3 |
+| Driver reuse | Same driver in simulation and on board | Interface written down. Code is Week 2 |
+| Speed-up measurement | 100 repeats, compute at least 3x | Week 4. Predictions are in `docs/expected_outcomes.md` |
+| Speed-up explanation | End-to-end reported honestly | Week 4 |
+| Resources and power | Utilization and power discussed | Week 4 |
+| Rebuild | Tcl script builds the platform from a fresh clone | Week 3 |
 
-## Reproduce the results (one command)
+## Tools
 
-```
-make check
-```
+Vivado 2025.2 and Vitis 2025.2. Target part for implementation: xc7z010clg400-1.
 
-From a fresh clone this regenerates the headers, the vector sets and the register-table cross-check, builds the C programs, runs every check below, and rewrites `results/week1_check.log` and `results/results_table.csv`. It needs no FPGA tools in Week 1.
-
-## Results against the acceptance criteria
-
-State at the end of Week 1. "Not started" means the build for that item is scheduled for a later week; nothing is claimed that was not run.
-
-| Acceptance criterion | Target | Week 1 status |
-|---|---|---|
-| Simulation suite | All five vector sets pass, at least 3 corner cases beyond random | Vector sets generated, C reference and pipeline model pass all six sets; RTL testbench not started (Week 2) |
-| Register map | RTL, driver and document agree on every offset and reset value | Document, C header and Verilog header cross-checked and agree (8 register groups, scripted); RTL slave not written yet |
-| Correctness on board | 1000 of 1000 random blocks match | Not started (Week 3). Board vector set is generated by `make vectors-board` |
-| Timing | Setup and hold WNS at or above 0 at 100 MHz | Not started (Week 3) |
-| Driver API | Same driver source, unmodified, in simulation and on board | Driver written; runs unmodified against the IP behavioural model on all sets (host). Board run in Week 3 |
-| Speed-up measurement | 100 repeats, mean and spread, compute at least 3x | Not started (Week 4). Predicted before build in `docs/expected_outcomes.md` |
-| Speed-up explanation | End-to-end reported honestly | Not started (Week 4) |
-| Resources and power | Utilization and power estimate discussed | Not started (Week 4) |
-| Rebuild | Tcl script produces the platform from a fresh clone | Not started (Week 3) |
-
-Machine-readable table of the Week 1 checks: `results/results_table.csv`.
-
-## Repository map
+## Layout
 
 ```
-docs/           kernel_definition.md, register_map.csv (source of truth), register_map_table.md,
-                register_map_signed.pdf (interface freeze sheet), driver_api.md,
-                fir_engine_sketch.md, expected_outcomes.md (predictions, pre-build), day0_log.md, figures/
-rtl/            fir_regs.vh (generated). FIR engine and AXI4-Lite slave arrive in Week 2
-tb/             self-checking testbench arrives in Week 2
-vectors/        test vector sets, hex text, $readmemh compatible
-sw/driver/      fir_driver.h (header-only driver), fir_regs.h (generated)
-sw/golden/      fir_ref.h (C reference, also the board baseline), check_vectors.c
-sw/host_test/   behavioural IP model and driver test
-scripts/        golden.py, gen_vectors.py, gen_regs.py, model_pipeline.py, crosscheck_regmap.py,
-                vector_sanity.py, run_checks.sh, figure and PDF builders
-results/        week1_check.log, results_table.csv, vector_sets.log
-report/         three-page report (Week 4)
+docs/       specification, register map, engine sketch, predictions, Day-0 log, figures
+vectors/    test vector sets, one hex word per line ($readmemh compatible)
+scripts/    golden model, vector generator, header generator, checks, figure and PDF builders
+sw/driver/  fir_regs.h, the register definitions generated from the map
+rtl/        fir_regs.vh, generated from the map. The RTL itself starts in Week 2
+tb/         testbenches start in Week 2
+results/    check logs and the Day-0 evidence
+report/     written in Week 4
 ```
 
 ## Licence
 
-Code, RTL, scripts and testbenches: Apache License 2.0 (`LICENSE`, SPDX identifier at the top of every source file). Report, specification and figures: Creative Commons Attribution 4.0 (CC BY 4.0). Third-party material is listed in `THIRD_PARTY.md`; Week 1 contains none.
+Code and scripts: Apache License 2.0 (`LICENSE`). Documents and figures: CC BY 4.0. We use no third-party code; see `THIRD_PARTY.md`.
 
-## Demo
+## Use of AI assistance
 
-Not recorded yet. A five-minute recording link or a note that I will demo live goes here at the end of Week 4.
-
-## AI-use disclosure
-
-I used Claude (Anthropic) as an assistant in Week 1 for drafting the documents, the Python and C scripts, the driver, the behavioural IP model and the pipeline model. I am responsible for everything submitted: I reviewed and ran the checks myself, and the checks were fault-injected to confirm they can fail (a corrupted expected vector, a hand-edited header offset and a failing step in the runner are each detected). The accumulator width decision in `docs/kernel_definition.md` is flagged for mentor confirmation.
+We used Claude (Anthropic) to help draft the Week 1 documents and the Python scripts, and to review them. We went through the result before submitting it. The accumulator width choice above is ours to defend, so it is flagged for the mentor rather than hidden.

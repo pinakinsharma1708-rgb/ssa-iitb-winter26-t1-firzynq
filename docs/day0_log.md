@@ -1,29 +1,31 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
-# Day-0 log (Week 1, days 1 to 2)
+# Day-0 log
 
-**This log must be filled from the real board. Nothing in it is pre-filled on purpose.** If a step fails, tell the mentor and write the failure here, that counts as a valid log.
+We do not have a Zynq board during the project weeks, so the board checks in the handout cannot be done. This log records what we could check and what we could not. The plan for the missing part is in `no_board_plan.md`.
 
 | Field | Value |
 |---|---|
-| Date | |
-| Member | |
-| Board (exact name) | |
-| Zynq device (7z010 / 7z020 / other) | |
-| Vivado version | |
-| Vitis version | |
-| Host OS | |
-| Serial port and baud (Zynq console is normally 115200 8N1) | |
+| Members | Pinakin Sharma (25B1218), Kartikay Raina (25B1217) |
+| Board | none available during the project weeks |
+| Target part | xc7z010clg400-1 (80 DSP48E1 slices, enough for 16 multipliers) |
+| Vivado | 2025.2, SW build 6299465 |
+| Vitis | 2025.2 installed (Vitis Unified IDE) |
+| Host | Windows laptop |
 
 ## Checks
 
-| # | Check | Result (pass, fail, not yet) | Evidence (screenshot or log filename in `results/day0/`) |
+| # | Check | Result | Evidence |
 |---|---|---|---|
-| 1 | Vivado sees the board over JTAG as a programmable device | | |
-| 2 | Board enumerates as a serial port | | |
-| 3 | I-2 Day-0 check on a Zynq board: blink-LED design builds and runs | | |
-| 4 | Vitis creates a hello-world, runs it on the processor, text appears on the serial console | | |
-| 5 | A Vivado catalogue AXI IP connects in a block design and the processor reads one of its registers | | |
-| 6 | Timer frequency read from the board support package (value) | | |
-| 7 | DSP slice count of the device (for the 16-multiplier decision) | | |
+| 1 | Vivado 2025.2 installed and starts | done | `results/day0/vivado_session_header.txt` |
+| 2 | Vivado RTL project created for the target part xc7z010clg400-1 | done | same file, last line |
+| 3 | Vitis 2025.2 installed | done, not yet run | installed, nothing built yet |
+| 4 | Board shows up over JTAG, serial console works | not possible, no board | |
+| 5 | Vitis hello-world on the processor | not possible, no board | |
+| 6 | Processor reads a register of a catalogue AXI IP | not possible on hardware. The simulation substitute (AXI verification IP in the Vivado simulator) is not done yet | |
+| 7 | DSP slice count of the part | 80, from the Zynq-7000 product table for the xc7z010 | |
+| 8 | Zynq timer frequency from the board support package | not possible, needs a platform | |
 
-## Notes and problems
+## Notes
+
+- Checks 4, 5 and 8 need a board. Check 6 has a simulation substitute that we have not done yet.
+- Nothing in this table is pre-filled. A row marked done has a file behind it.

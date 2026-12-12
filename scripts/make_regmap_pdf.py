@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Builds docs/register_map_signed.pdf from docs/register_map.csv: the interface-freeze sheet with
-signature blocks for both team members. Optional names as arguments: make_regmap_pdf.py "A name" "B name" (default: blank cells to write in)."""
+signature blocks for both team members. Optional names as arguments: make_regmap_pdf.py "A name" "B name" (default: the two team members)."""
 import csv, pathlib, sys
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -10,8 +10,8 @@ from reportlab.lib.units import mm
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether
 
 R = pathlib.Path(__file__).resolve().parent.parent
-a_name = sys.argv[1] if len(sys.argv) > 1 else ""
-b_name = sys.argv[2] if len(sys.argv) > 2 else ""
+a_name = sys.argv[1] if len(sys.argv) > 1 else "Pinakin Sharma"
+b_name = sys.argv[2] if len(sys.argv) > 2 else "Kartikay Raina"
 ss = getSampleStyleSheet()
 body = ParagraphStyle("b", parent=ss["BodyText"], fontSize=8.5, leading=10)
 title = ParagraphStyle("t", parent=ss["Title"], fontSize=16, leading=19)
@@ -21,7 +21,7 @@ doc = SimpleDocTemplate(str(R / "docs/register_map_signed.pdf"), pagesize=A4, le
                         topMargin=10*mm, bottomMargin=8*mm, title="T-1 register map, interface freeze",
                         author="T-1 team")
 e = [Paragraph("T-1 Zynq FIR accelerator: register map and interface freeze", title),
-     Paragraph("Version 1.0, Week 1. Repository: ssa-iitb-winter26-t1-zynqfir. Source of truth: docs/register_map.csv "
+     Paragraph("Version 1.0, end of Week 1. Source of truth: docs/register_map.csv "
                "(this table, the C header and the Verilog header are generated from it).", body), Spacer(1, 4*mm),
      Paragraph("1. Bus and kernel", ss["Heading3"]),
      Paragraph("AXI4-Lite slave, 32-bit data, 12-bit address (4 KB window), OKAY responses only, base address assigned in the "
@@ -47,13 +47,15 @@ for s in ["START while BUSY is ignored and sets STATUS.ERROR. SRESET wins over S
           "Unmapped addresses read as 0 and writes are ignored, with an OKAY response."]:
     e.append(Paragraph("&bull; " + s, body))
 e += [Spacer(1, 2*mm), Paragraph("4. Compatibility statement", ss["Heading3"]),
-      Paragraph("No standard exists for this block, so the interface is project-defined over AXI4-Lite, and the driver follows the "
-                "OpenTitan DIF style (header-only, explicit base address, status enum). Deviations from the handout reference map: "
-                "CYCLES register added at 0x050; out-of-range N_SAMPLES writes are ignored; writes ignored while BUSY.", body),
+      Paragraph("No standard exists for this block, so the interface is project-defined over AXI4-Lite. The driver we write in "
+                "Week 2 will follow the OpenTitan DIF style (header-only, explicit base address, status enum). Deviations from the "
+                "handout reference map: CYCLES register added at 0x050; out-of-range N_SAMPLES writes are ignored; writes ignored "
+                "while BUSY.", body),
       Spacer(1, 2*mm)]
 sig = Table([["", "Member A (hardware)", "Member B (software)"],
-             ["Name", a_name, b_name], ["Signature", "", ""], ["Date", "", ""]],
-            colWidths=[25*mm, 75*mm, 75*mm], rowHeights=[6*mm, 8*mm, 12*mm, 8*mm])
+             ["Name", a_name, b_name], ["Roll number", "25B1218", "25B1217"],
+             ["Signature", "", ""], ["Date", "", ""]],
+            colWidths=[25*mm, 75*mm, 75*mm], rowHeights=[6*mm, 7*mm, 7*mm, 12*mm, 7*mm])
 sig.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.black), ("FONTSIZE", (0, 0), (-1, -1), 9),
                          ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef7")), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
 e.append(KeepTogether([Paragraph("5. Agreement", ss["Heading3"]),

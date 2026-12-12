@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Expected outcomes, written before the build
 
-Written in Week 1, committed before any RTL or board measurement exists. Git history timestamps this file. I will compare each prediction with the measured value in the final report and explain every miss.
+Written in Week 1, committed before any RTL or board measurement exists. Git history timestamps this file. We will compare each prediction with the measured value in the final report and explain every miss.
+
+Note on the board: we do not have a Zynq board during the project weeks (see `no_board_plan.md`). The cycle-count rows will be measured in simulation. The wall-clock rows will be reported as modelled values and labelled that way, not as measurements.
 
 ## Predictions
 
@@ -20,12 +22,12 @@ Written in Week 1, committed before any RTL or board measurement exists. Git his
 | Block RAM | 2 x BRAM18 for IN_BUF and OUT_BUF (maybe 1 BRAM36 equivalent) | 256 x 16 bit each |
 | Dynamic power estimate | tens of mW above the PS baseline, small compared to the PS | 16 DSPs at 100 MHz |
 
-## Why I expect the end-to-end number to be poor
+## Why we expect the end-to-end number to be poor
 
-The processor does about 4096 MACs of real work per block. The accelerator replaces that with 263 cycles but only after the processor has written 256 samples one 32-bit word at a time and read 256 results back, each a separate AXI4-Lite transaction with a latency of tens of CPU cycles. The data movement cost is roughly proportional to N and the software cost is roughly 16 N, so the ceiling on end-to-end speed-up is set by the ratio of per-MAC CPU cost to per-word bus cost, and I expect it to be near or below 1. A DMA or an AXI4-Stream interface would change that and is out of scope, but I will say so in the report.
+The processor does about 4096 MACs of real work per block. The accelerator replaces that with 263 cycles but only after the processor has written 256 samples one 32-bit word at a time and read 256 results back, each a separate AXI4-Lite transaction with a latency of tens of CPU cycles. The data movement cost is roughly proportional to N and the software cost is roughly 16 N, so the ceiling on end-to-end speed-up is set by the ratio of per-MAC CPU cost to per-word bus cost, and we expect it to be near or below 1. A DMA or an AXI4-Stream interface would change that and is out of scope, but we will say so in the report.
 
-## What would make me wrong
+## What would make us wrong
 
-- The compiler vectorises or unrolls the C reference far better than I assume (software closer to 15 us).
-- Caches are off or the timer is mis-scaled (I will read the timer frequency from the board support package instead of assuming it).
-- The int64 accumulator inflates the software time versus an int32 version. I will also time an int32-accumulate variant for the realistic coefficient range and report both, so the 3x claim cannot hinge on that choice.
+- The compiler vectorises or unrolls the C reference far better than we assume (software closer to 15 us).
+- Caches are off or the timer is mis-scaled (we will read the timer frequency from the board support package instead of assuming it).
+- The int64 accumulator inflates the software time versus an int32 version. We will also time an int32-accumulate variant for the realistic coefficient range and report both, so the 3x claim cannot hinge on that choice.

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # T-1 kernel definition
 
-Project T-1, Zynq FIR accelerator. Status: Week 1 specification, frozen when both members sign `register_map_signed.pdf`.
+Project T-1, Zynq FIR accelerator. Status: Week 1 specification. The register map is frozen once both of us have signed `register_map_signed.pdf`.
 
 ## Kernel
 
@@ -19,7 +19,7 @@ Project T-1, Zynq FIR accelerator. Status: Week 1 specification, frozen when bot
 
 The problem statement says the sum is held in 32 bits. With int16 inputs and coefficients, one product reaches 2^30 and 16 of them reach 2^34 (for example h = x = -32768 on all taps, or h = x = 32767 giving 17,178,820,624). That does not fit in 32 bits. A literal 32-bit wrapping sum would turn the required "maximum constant input with maximum coefficients" test into wrapped garbage instead of a saturation test.
 
-My decision: the sum is mathematically exact. The hardware uses a 36-bit signed accumulator (a DSP48E1 has 48 bits, so this costs nothing) and the C and Python references use `int64_t` and Python integers. For realistic filters (sum of |h[k]| at most 1.0) the sum stays within 32 bits and the result is identical under either reading. `scripts/vector_sanity.py` proves that the saturation vector sets would detect a 32-bit wrapping implementation. I will raise this at mentor checkpoint 1 and flip to wrap-around only if the mentors say their reference expects it.
+Our decision: the sum is mathematically exact. The hardware uses a 36-bit signed accumulator (a DSP48E1 has 48 bits, so this costs nothing) and the C and Python references use `int64_t` and Python integers. For realistic filters (sum of |h[k]| at most 1.0) the sum stays within 32 bits and the result is identical under either reading. `scripts/vector_sanity.py` proves that the saturation vector sets would detect a 32-bit wrapping implementation. We will raise this at mentor checkpoint 1 and flip to wrap-around only if the mentors say their reference expects it.
 
 ## Fixed-point notes
 
@@ -37,9 +37,9 @@ My decision: the sum is mathematically exact. The hardware uses a 36-bit signed 
 
 ## Compatibility statement
 
-No standard register map or driver convention exists for a custom FIR block, so the interface is project-defined: AXI4-Lite (AMBA AXI and ACE Protocol Specification, 32-bit data, 12-bit address, OKAY responses only) with the register map in `register_map_table.md`. The driver follows the shape of the OpenTitan DIF library: header-only, explicit base address, no global state, a status enum. Deviations from the reference map in the project handout: (1) an added `CYCLES` register at 0x050 for the hardware cycle counter the handout requires; (2) `N_SAMPLES` writes outside 1 to 256 are ignored rather than clamped; (3) configuration, coefficient and input writes are ignored while BUSY. Everything else matches the reference offsets, widths and access types.
+No standard register map or driver convention exists for a custom FIR block, so the interface is project-defined: AXI4-Lite (AMBA AXI and ACE Protocol Specification, 32-bit data, 12-bit address, OKAY responses only) with the register map in `register_map_table.md`. The driver we write in Week 2 will follow the shape of the OpenTitan DIF library: header-only, explicit base address, no global state, a status enum. Deviations from the reference map in the project handout: (1) an added `CYCLES` register at 0x050 for the hardware cycle counter the handout requires; (2) `N_SAMPLES` writes outside 1 to 256 are ignored rather than clamped; (3) configuration, coefficient and input writes are ignored while BUSY. Everything else matches the reference offsets, widths and access types.
 
 ## Open points to confirm with the mentor
 
 1. 36-bit exact accumulator versus a literal 32-bit sum (above).
-2. Whether the reference timing for CYCLES may exclude the AXI-Lite transfers (my plan: yes, CYCLES is compute only, end-to-end is timed by software around `fir_run`).
+2. Whether the reference timing for CYCLES may exclude the AXI-Lite transfers (our plan: yes, CYCLES is compute only, end-to-end is timed by software around `fir_run`).

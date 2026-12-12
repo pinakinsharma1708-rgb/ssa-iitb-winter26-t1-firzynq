@@ -74,7 +74,8 @@ def write(name, blocks):
         "out": [h16(v) for b in blocks for v in b["y"]],
     }
     for k, lines in files.items():
-        (OUT / f"{name}_{k}.hex").write_text("\n".join(lines) + "\n")
+        with open(OUT / f"{name}_{k}.hex", "w", newline="\n") as f:   # LF on every OS
+            f.write("\n".join(lines) + "\n")
     digest = hashlib.sha256("".join(files["coef"] + files["in"] + files["out"]).encode()).hexdigest()[:16]
     print(f"{name:12s} blocks={len(blocks):5d} sha256[:16]={digest}")
 
