@@ -8,7 +8,7 @@ SETS    := zeros impulse maxconst altmax short_n random_sim
 .PHONY: check clean vectors-board
 check: clean
 	@mkdir -p build results
-	@./scripts/run_checks.sh
+	@bash ./scripts/run_checks.sh
 
 vectors-board:
 	python3 scripts/gen_vectors.py --board

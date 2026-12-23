@@ -1,0 +1,17 @@
+T-1 FIR core vector simulation — evidence note
+
+The prior recorded XSIM console output for tb/fir_core_vectors_tb.v reported:
+
+PASS: dataset completed (1 blocks)   [zeros]
+PASS: dataset completed (1 blocks)   [impulse]
+PASS: dataset completed (3 blocks)   [maxconst]
+PASS: dataset completed (3 blocks)   [altmax]
+PASS: dataset completed (100 blocks) [random_sim]
+PASS: dataset completed (7 blocks)   [short_n]
+RTL VECTOR TESTS COMPLETED
+Total blocks tested: 115
+Errors: 0
+PASS: ALL RTL VECTOR TESTS
+
+Important evidence limitation:
+The raw core-vector XSIM log was not present in either uploaded repository ZIP, so this file is a clearly labelled run-summary note, not a raw simulator transcript. Capture and add the raw XSIM log by rerunning tb/fir_core_vectors_tb.v before treating the package as fully evidenced.
